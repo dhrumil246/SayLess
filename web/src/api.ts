@@ -39,7 +39,7 @@ export async function request(
       : "/" + encodeURIComponent(game!.id) + "/" + action);
   const response = await fetch(url, {
     method: "POST",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(30000),
     headers: { "Content-Type": "application/json" },
     body:
       action === "start"

@@ -1,6 +1,8 @@
 # Say Less · api
 
-Game engine and blind listener (owner B): FastAPI + the Anthropic Python SDK.
+Game engine and blind listener (owner B): FastAPI plus free, open-source models. Bobo and the coach
+call any OpenAI-compatible chat server: [Ollama](https://ollama.com) on your machine by default, or a
+free hosted open model such as Meta's Llama on Groq.
 It implements the Brain Freeze rules and the four routes in `docs/BUILD.md`, using the
 snapshot shape `web/src/api.ts` expects.
 
@@ -13,8 +15,13 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --port 8000      # single worker: sessions are in memory
 ```
 
-Credentials for the listener (server-side only, never in the browser or Git): set `ANTHROPIC_API_KEY`,
-or sign in with `ant auth login`.
+Bobo's brain, free either way (settings below):
+
+- **Local, no key:** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and leave it running.
+  The defaults point at it.
+- **Hosted, free key:** create a free key at console.groq.com, then set
+  `SAYLESS_LLM_BASE_URL=https://api.groq.com/openai/v1`, `SAYLESS_LLM_MODEL=llama-3.3-70b-versatile`
+  and `SAYLESS_LLM_API_KEY`. Keys stay server-side, never in the browser or Git.
 
 No key yet? `SAYLESS_LISTENER=keyword` swaps Bobo for an offline keyword stand-in so the full game
 can be played and tested locally.
@@ -33,14 +40,15 @@ For production, run `npm run build` in `web/`; the API serves `web/dist` from th
 
 | Variable | Default | |
 | --- | --- | --- |
-| `SAYLESS_MODEL` | `claude-opus-5-5` | Model for the listener and coach |
-| `SAYLESS_EFFORT` | `low` | Effort for both calls (low keeps Bobo's guesses quick) |
-| `SAYLESS_LISTENER_TIMEOUT` | `12` | Seconds before a listener call fails (the web client gives up at 15) |
+| `SAYLESS_LLM_BASE_URL` | `http://localhost:11434/v1` | OpenAI-compatible server (Ollama, Groq, OpenRouter, llama.cpp, vLLM…) |
+| `SAYLESS_LLM_MODEL` | `llama3.2` | Open model for the listener and coach |
+| `SAYLESS_LLM_API_KEY` | | Only for hosted servers; Ollama needs none |
+| `SAYLESS_LISTENER_TIMEOUT` | `25` | Seconds before a listener call fails (the web client gives up at 30) |
 | `SAYLESS_LISTENER` | | `keyword` for the offline stand-in; also disables the coach |
 | `SAYLESS_CORS_ORIGINS` | | Comma-separated origins, only if the web app is served elsewhere |
 | `SAYLESS_RATE_GAMES` | `20` | New games per minute per client IP (`0` turns the limit off) |
 | `SAYLESS_RATE_CLUES` | `40` | Listener calls per minute per client IP; replays of an answered request are free |
-| `SAYLESS_MAX_CONCURRENT_LISTENS` | `16` | Claude calls in flight at once across all players |
+| `SAYLESS_MAX_CONCURRENT_LISTENS` | `16` | Model calls in flight at once across all players |
 | `FORWARDED_ALLOW_IPS` | | Read by uvicorn. Set it to your proxy's address (or `*` behind a trusted platform proxy) so limits see real client IPs |
 
 ## Routes

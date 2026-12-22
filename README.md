@@ -18,7 +18,7 @@ python -m venv .venv
 .venv/Scripts/python -m uvicorn app.main:app --port 8000
 ```
 
-Bobo is Claude: set `ANTHROPIC_API_KEY` (or sign in with `ant auth login`) before starting. No key yet? Set `SAYLESS_LISTENER=keyword` to play against an offline keyword stand-in. Details in [api/README.md](api/README.md).
+Bobo runs on a free, open-source model. Easiest: install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and keep it running; no key needed. Or use a free hosted open model (Llama on Groq). Nothing installed yet? Set `SAYLESS_LISTENER=keyword` to play against an offline keyword stand-in. Details in [api/README.md](api/README.md).
 
 **2. Frontend** (port 5173)
 
@@ -30,16 +30,15 @@ VITE_LIVE=1 npm run dev
 
 `VITE_LIVE=1` talks to the API through Vite's `/api` proxy (`API_ORIGIN` changes the target). Without it, **Start playing** runs five offline practice rounds with keyword guesses and **Use live API** switches over.
 
-**Production:** one process serves both. Run `npm run build` in `web/`, then start the API: it serves `web/dist` on the same origin. Or use the Dockerfile:
+**Production:** one process serves both. Run `npm run build` in `web/`, then start the API: it serves `web/dist` on the same origin. Or run everything, model included, with Docker; it's free and needs no keys:
 
 ```sh
-docker build -t say-less .
-docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... say-less
+docker compose up --build   # first start downloads the model (about 2 GB)
 ```
 
 Keep a single worker: sessions live in memory.
 
-**Public URL:** `render.yaml` deploys the Dockerfile to [Render](https://render.com). In the dashboard choose **New → Blueprint**, pick this repository, and paste `ANTHROPIC_API_KEY` when asked; the key stays in Render, never in git. Any other Docker host works the same way: set `ANTHROPIC_API_KEY`, and `FORWARDED_ALLOW_IPS` if it sits behind a proxy, so the per-IP limits see real clients. A free instance sleeps when idle, so open the URL a minute before you demo.
+**Public URL:** `render.yaml` deploys the Dockerfile to [Render](https://render.com). Both are free: Render's free plan hosts the game, and Bobo uses Meta's open Llama model through Groq's free tier. Create a free key at console.groq.com, then in Render choose **New → Blueprint**, pick this repository, and paste the key when asked; it stays in Render, never in git. Any other Docker host works the same way: set the `SAYLESS_LLM_*` settings from [api/README.md](api/README.md), and `FORWARDED_ALLOW_IPS` if it sits behind a proxy, so the per-IP limits see real clients. A free instance sleeps when idle, so open the URL a minute before you demo.
 
 **Tests:** `cd api && .venv/Scripts/python -m pytest -q`. CI also builds the web app, runs `web/tests/smoke.py`, and builds and boots the Docker image.
 

@@ -1,5 +1,5 @@
 # One process serves the game: FastAPI (api/) plus the built frontend (web/dist).
-# docker build -t say-less . && docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... say-less
+# docker build -t say-less . && docker run -p 8000:8000 -e SAYLESS_LLM_BASE_URL=... -e SAYLESS_LLM_API_KEY=... say-less
 
 FROM node:22-alpine AS web
 WORKDIR /src
