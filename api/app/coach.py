@@ -10,10 +10,9 @@ import logging
 import os
 from typing import TYPE_CHECKING
 
-import anthropic
 from pydantic import BaseModel, Field
 
-from .listener import EFFORT, MODEL
+from .llm import OpenModelClient
 
 if TYPE_CHECKING:
     from .engine import Game
@@ -64,14 +63,14 @@ def _transcript(game: "Game") -> str:
 
 
 class Coach:
-    def __init__(self, client: anthropic.AsyncAnthropic | None = None, enabled: bool = True):
+    def __init__(self, client: OpenModelClient | None = None, enabled: bool = True):
         self.enabled = enabled
         self._client = client
 
     @property
-    def client(self) -> anthropic.AsyncAnthropic:
+    def client(self) -> OpenModelClient:
         if self._client is None:
-            self._client = anthropic.AsyncAnthropic(timeout=15, max_retries=1)
+            self._client = OpenModelClient(timeout=20)  # a slow coach falls back to the rule-based tip
         return self._client
 
     async def report(self, game: "Game") -> dict:
@@ -86,17 +85,7 @@ class Coach:
         if not self.enabled or not any(r.turns for r in game.rounds):
             return report
         try:
-            response = await self.client.beta.messages.parse(
-                model=MODEL,
-                max_tokens=4000,
-                system=COACH_SYSTEM,
-                messages=[{"role": "user", "content": _transcript(game)}],
-                output_format=CoachNote,
-                output_config={"effort": EFFORT},
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-            note = response.parsed_output if response.stop_reason != "refusal" else None
+            note = await self.client.parse(COACH_SYSTEM, _transcript(game), CoachNote, temperature=0.3)
         except Exception:  # coach is optional: show the real replay and score anyway
             log.exception("coach unavailable")
             note = None

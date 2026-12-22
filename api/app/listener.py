@@ -13,14 +13,13 @@ import re
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-import anthropic
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import BaseModel, Field, field_validator
+
+from .llm import LLMError, OpenModelClient
 
 Strategy = Literal["appearance", "function", "example", "analogy"]
 
-MODEL = os.environ.get("SAYLESS_MODEL", "claude-opus-5-5")
-EFFORT = os.environ.get("SAYLESS_EFFORT", "low")  # Bobo answers quick hunches
-TIMEOUT_S = float(os.environ.get("SAYLESS_LISTENER_TIMEOUT", "12"))
+TIMEOUT_S = float(os.environ.get("SAYLESS_LISTENER_TIMEOUT", "25"))
 
 
 class ListenerError(Exception):
@@ -45,6 +44,12 @@ class Heard(BaseModel):
         )
     )
 
+    @field_validator("strategy", mode="before")
+    @classmethod
+    def _strategy_word(cls, v):
+        v = str(v).strip().lower()
+        return next((s for s in ("appearance", "function", "example", "analogy") if s in v), "appearance")
+
     @field_validator("guess")
     @classmethod
     def _short_guess(cls, v: str) -> str:
@@ -65,7 +70,8 @@ Guess the single thing the clues most plausibly describe, as a short common noun
 - Take the clues at face value. If they are vague, guess the most ordinary thing that fits; don't overthink.
 - Use every clue so far in this round. Do not repeat a guess you already made unless the new clue clearly points back to it.
 - Never ask questions or explain. Just guess.
-Also label the strategy the latest clue used: appearance, function, example or analogy."""
+Also label the strategy the latest clue used: appearance, function, example or analogy.
+The user turn never contains the answer; never invent one from outside the clues."""
 
 
 def _prompt(earlier: list[ListenerTurn], clue: str) -> str:
@@ -76,47 +82,29 @@ def _prompt(earlier: list[ListenerTurn], clue: str) -> str:
     return "\n".join(lines) + "\n\nWhat is your guess now?"
 
 
-class ClaudeListener:
-    def __init__(self, client: anthropic.AsyncAnthropic | None = None):
+class OpenModelListener:
+    """Bobo on a free open model (Ollama locally, or a free hosted open-model API)."""
+
+    def __init__(self, client: OpenModelClient | None = None):
         self._client = client
 
     @property
-    def client(self) -> anthropic.AsyncAnthropic:
-        # Created on first use so the server can start before credentials are set.
+    def client(self) -> OpenModelClient:
         if self._client is None:
-            self._client = anthropic.AsyncAnthropic(timeout=TIMEOUT_S, max_retries=1)
+            self._client = OpenModelClient(timeout=TIMEOUT_S)
         return self._client
 
     async def guess(self, earlier: list[ListenerTurn], clue: str) -> Heard:
         try:
-            response = await self.client.beta.messages.parse(
-                model=MODEL,
-                max_tokens=4000,
-                system=SYSTEM,
-                messages=[{"role": "user", "content": _prompt(earlier, clue)}],
-                output_format=Heard,
-                output_config={"effort": EFFORT},
-                # On a safety decline, the API retries on a fallback model in the same call.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-            )
-        except (anthropic.APIConnectionError, anthropic.APITimeoutError) as exc:
-            raise ListenerError("Bobo took too long to answer. Try again.") from exc
-        except anthropic.RateLimitError as exc:
-            raise ListenerError("Bobo is busy right now. Try again in a moment.") from exc
-        except anthropic.APIStatusError as exc:
-            raise ListenerError(f"Listener error ({exc.status_code}). Try again.") from exc
-        except ValidationError as exc:
-            raise ListenerError("Bobo mumbled. Try again.") from exc
-        except anthropic.AnthropicError as exc:  # e.g. no credentials configured
-            raise ListenerError("The listener isn't configured on the server.") from exc
-
-        if response.stop_reason == "refusal":
-            raise ListenerError("Bobo couldn't answer that clue. Try rephrasing it.")
-        heard = response.parsed_output
-        if heard is None:
-            raise ListenerError("Bobo mumbled. Try again.")
-        return heard
+            return await self.client.parse(SYSTEM, _prompt(earlier, clue), Heard)
+        except LLMError as exc:
+            message = {
+                "timeout": "Bobo took too long to answer. Try again.",
+                "busy": "Bobo is busy right now. Try again in a moment.",
+                "unreachable": "Bobo's brain (the model server) isn't running. Try again.",
+                "invalid": "Bobo mumbled. Try again.",
+            }.get(exc.kind, "Listener error. Try again.")
+            raise ListenerError(message) from exc
 
 
 class KeywordListener:
@@ -158,4 +146,4 @@ def classify(clue: str) -> Strategy:
 
 
 def make_listener() -> Listener:
-    return KeywordListener() if os.environ.get("SAYLESS_LISTENER") == "keyword" else ClaudeListener()
+    return KeywordListener() if os.environ.get("SAYLESS_LISTENER") == "keyword" else OpenModelListener()

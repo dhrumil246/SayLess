@@ -5,21 +5,51 @@ We’ve all had that moment in a viva when we know the answer but can’t find t
 
 ![Say Less start screen with Bobo and his sketchbook](docs/design/01-Start.png)
 
-## Run the frontend
+## Run the game
 
-Use Node 22.12+ and npm. From the repository root run
+You need Node 22.12+ and Python 3.12+.
+
+**1. API** (game engine and Bobo, port 8000)
+
+```sh
+cd api
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt   # macOS/Linux: .venv/bin/python
+.venv/Scripts/python -m uvicorn app.main:app --port 8000
+```
+
+Bobo runs on a free, open-source model. Easiest: install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and keep it running; no key needed. Or use a free hosted open model (Llama on Groq). Nothing installed yet? Set `SAYLESS_LISTENER=keyword` to play against an offline keyword stand-in. Details in [api/README.md](api/README.md).
+
+**2. Frontend** (port 5173)
 
 ```sh
 cd web
 npm ci
-npm run dev
+VITE_LIVE=1 npm run dev
 ```
 
-Open the local URL printed by Vite. **Start playing** runs five practice rounds with keyword guesses. This lets the team test the interface without an API key. Practice uses a fixed deck and simplified scoring.
+`VITE_LIVE=1` talks to the API through Vite's `/api` proxy (`API_ORIGIN` changes the target). Without it, **Start playing** runs five offline practice rounds with keyword guesses and **Use live API** switches over.
 
-- **B** — Start FastAPI on port 8000 and click **Use live API**. Set `API_ORIGIN` before starting Vite to change the proxy destination. The [client contract](web/src/api.ts) expects a round snapshot for each action and a final report from the last `next` request. Return blocked clues as a successful snapshot with `blockedWord`. Keep secrets on the server.
-- **C** — [Bobo and Sketchbook](web/src/illustrations/) power the start screen, guesses and silent report replay. All 25 targets have drawings. Unknown guesses get a scribble and a handwritten label. Mute or start dictation to stop a spoken guess.
-- **A** — Use `VITE_LIVE=1 npm run dev` to default to the API. Run `npm run build` for the type-checked production bundle in `web/dist`. Serve it with the API on the same origin. Production starts with the API and offers labeled practice if the server is unavailable.
+**Production:** one process serves both. Run `npm run build` in `web/`, then start the API: it serves `web/dist` on the same origin. Or run everything, model included, with Docker; it's free and needs no keys:
+
+```sh
+docker compose up --build   # first start downloads the model (about 2 GB)
+```
+
+Keep a single worker: sessions live in memory.
+
+**Public URL:** `render.yaml` deploys the Dockerfile to [Render](https://render.com). Both are free: Render's free plan hosts the game, and Bobo uses Meta's open Llama model through Groq's free tier. Create a free key at console.groq.com, then in Render choose **New → Blueprint**, pick this repository, and paste the key when asked; it stays in Render, never in git. Any other Docker host works the same way: set the `SAYLESS_LLM_*` settings from [api/README.md](api/README.md), and `FORWARDED_ALLOW_IPS` if it sits behind a proxy, so the per-IP limits see real clients. A free instance sleeps when idle, so open the URL a minute before you demo.
+
+**Tests:** `cd api && .venv/Scripts/python -m pytest -q`. CI also builds the web app, runs `web/tests/smoke.py`, and builds and boots the Docker image.
+
+**Demo video:** `python scripts/record_demo.py <url> --out demo.webm` plays a real game (blocked clue, a miss, a recovery, the report card) and records it at 1280×720. Use a build with the real listener, then add narration from the script in `docs/SUBMISSION.md`.
+
+### Where things live
+
+- **A · Gameplay UI:** `web/src/main.tsx`, `web/src/api.ts` (client contract), `web/src/practice.ts` (offline deck). Mute and reduced motion are toggles on every screen; Alt+H takes a hint, Alt+M mutes, Enter sends.
+- **B · Game engine and AI:** `api/`: rules, word bank, the blind listener and the coach.
+- **C · Bobo and sketchbook:** `web/src/illustrations/`: `<Bobo reaction>` and `<Sketchbook guess visualId>`. Colour doodles for all 25 targets and common guesses (`doodles.ts`), line drawings for other guesses the API can send (`drawings.tsx`), and a scribble for anything else. With sound on, Bobo scratches his pencil and says his guess; mute or dictation stops it, and the report replay stays silent. `api/app/visuals.py` maps guesses to drawing IDs, and a test keeps the lists in step.
+- `web-alt/` is an alternative UI kept for comparison until the team picks one.
 
 Voice input requires a supported browser on localhost or HTTPS. Tap **Talk**, review the text and press **Send** or Enter. Typing works independently.
 

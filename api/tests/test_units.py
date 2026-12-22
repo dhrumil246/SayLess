@@ -1,9 +1,11 @@
 import asyncio
-from types import SimpleNamespace
+import json
 
+import httpx
 import pytest
 
-from app.listener import ClaudeListener, Heard, ListenerError, ListenerTurn, _prompt
+from app.llm import OpenModelClient
+from app.listener import Heard, ListenerError, ListenerTurn, OpenModelListener, _prompt
 from app.text import find_restricted, is_match
 from app.visuals import visual_for
 
@@ -44,31 +46,75 @@ def test_prompt_contains_only_round_history():
     assert "spins on top" in p and "fan (wrong)" in p and p.rstrip().endswith("guess now?")
 
 
-class FakeClient:
-    def __init__(self, response=None, exc=None):
-        self.kwargs = None
-        self.response, self.exc = response, exc
-        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
+def fake_server(*replies, status=200):
+    """An OpenAI-compatible model server that answers with the given texts in order."""
+    seen = []
 
-    async def parse(self, **kwargs):
-        self.kwargs = kwargs
-        if self.exc:
-            raise self.exc
-        return self.response
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        text = replies[min(len(seen), len(replies)) - 1]
+        return httpx.Response(status, json={"choices": [{"message": {"content": text}}]})
 
-
-def test_claude_listener_request_is_blind_and_structured():
-    resp = SimpleNamespace(stop_reason="end_turn", parsed_output=Heard(guess="fan", strategy="appearance"))
-    client = FakeClient(resp)
-    heard = asyncio.run(ClaudeListener(client).guess([ListenerTurn("a", "b")], "spins on top"))
-    assert heard.guess == "fan"
-    k = client.kwargs
-    assert k["output_format"] is Heard and k["fallbacks"] == "default"
-    assert set(k) == {"model", "max_tokens", "system", "messages", "output_format", "output_config", "betas", "fallbacks"}
-    assert len(k["messages"]) == 1 and "spins on top" in k["messages"][0]["content"]
+    return OpenModelClient(base_url="http://model", model="test", transport=httpx.MockTransport(handle)), seen
 
 
-def test_claude_listener_refusal_is_retryable_error():
-    client = FakeClient(SimpleNamespace(stop_reason="refusal", parsed_output=None))
-    with pytest.raises(ListenerError):
-        asyncio.run(ClaudeListener(client).guess([], "x"))
+def test_open_listener_request_is_blind_and_json():
+    client, seen = fake_server('{"guess": "Ceiling Fan.", "strategy": "Appearance"}')
+    heard = asyncio.run(OpenModelListener(client).guess([ListenerTurn("a", "b")], "spins on top"))
+    assert (heard.guess, heard.strategy) == ("ceiling fan", "appearance")
+    body = seen[0]
+    assert body["model"] == "test" and body["response_format"] == {"type": "json_object"}
+    assert [m["role"] for m in body["messages"]] == ["system", "user"]
+    assert "spins on top" in body["messages"][1]["content"]
+
+
+def test_open_listener_retries_once_on_bad_json_then_gives_retryable_error():
+    client, seen = fake_server("I think it is a fan!", '```json\n{"guess": "fan", "strategy": "function"}\n```')
+    assert asyncio.run(OpenModelListener(client).guess([], "x")).guess == "fan"
+    assert len(seen) == 2
+    client, _ = fake_server("no idea", "still no idea")
+    with pytest.raises(ListenerError, match="mumbled"):
+        asyncio.run(OpenModelListener(client).guess([], "x"))
+
+
+def test_open_listener_server_errors_are_retryable():
+    client, _ = fake_server("", status=429)
+    with pytest.raises(ListenerError, match="busy"):
+        asyncio.run(OpenModelListener(client).guess([], "x"))
+    def refuse(request):
+        raise httpx.ConnectError("connection refused", request=request)
+
+    down = OpenModelClient(base_url="http://model", transport=httpx.MockTransport(refuse))
+    with pytest.raises(ListenerError, match="isn't running"):
+        asyncio.run(OpenModelListener(down).guess([], "x"))
+
+
+def test_every_visual_id_has_a_drawing():
+    """The sketchbook must be able to draw every ID the API sends."""
+    import re
+    from pathlib import Path
+
+    from app.visuals import VISUAL_IDS
+    from app.words import WORDS
+
+    src = (Path(__file__).resolve().parents[2] / "web/src/illustrations/drawings.tsx").read_text(encoding="utf-8")
+    block = src.split("export const DRAWINGS", 1)[1]
+    drawn = set(re.findall(r'(?:"([a-z ]+)"|\b([a-z]+)):\s*[A-Z]\w*', block))
+    drawn = {a or b for a, b in drawn}
+    assert VISUAL_IDS <= drawn, sorted(VISUAL_IDS - drawn)
+    assert {t.word for t in WORDS} <= VISUAL_IDS  # every target gets a drawing on a win
+
+
+def test_demo_clues_avoid_every_restricted_word():
+    """scripts/record_demo.py must never send a clue the game would block by accident."""
+    import json
+    from pathlib import Path
+
+    from app.text import find_restricted
+    from app.words import WORDS
+
+    clues = json.loads((Path(__file__).resolve().parents[2] / "scripts/demo_clues.json").read_text(encoding="utf-8"))
+    assert set(clues) == {t.word for t in WORDS}
+    for t in WORDS:
+        for clue in clues[t.word]:
+            assert find_restricted(clue, [t.word, *t.aliases, *t.forbidden]) is None, (t.word, clue)

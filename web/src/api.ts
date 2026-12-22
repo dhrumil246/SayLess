@@ -19,7 +19,11 @@ export type Game = {
   history: Guess[];
   hint?: string;
   blockedWord?: string;
-  report?: { suggestion?: string; turningPoint?: string };
+  report?: {
+    suggestion?: string;
+    turningPoint?: string | null;
+    misunderstanding?: string | null;
+  };
 };
 export type Action = "start" | "clues" | "hint" | "next";
 export async function request(
@@ -35,7 +39,7 @@ export async function request(
       : "/" + encodeURIComponent(game!.id) + "/" + action);
   const response = await fetch(url, {
     method: "POST",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(30000),
     headers: { "Content-Type": "application/json" },
     body:
       action === "start"

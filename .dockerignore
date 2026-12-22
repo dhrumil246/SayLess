@@ -1,0 +1,11 @@
+.git
+.claude
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+web-alt
+api/tests
+*.log
+.env

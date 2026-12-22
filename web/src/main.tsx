@@ -14,8 +14,10 @@ import {
   House,
   Send,
   Sparkles,
+  Zap,
+  ZapOff,
 } from "lucide-react";
-import { Bobo, Sketchbook } from "./illustrations";
+import { Bobo, Sketchbook, SketchDefs } from "./illustrations";
 import { request, type Game, type Action } from "./api";
 import { practice } from "./practice";
 import "@fontsource-variable/bricolage-grotesque";
@@ -23,6 +25,19 @@ import "@fontsource/caveat/latin-700.css";
 import "@fontsource/space-mono/latin-700.css";
 import "./style.css";
 
+function stored(key: string, fallback: boolean) {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === "1";
+  } catch {
+    return fallback;
+  }
+}
+function save_(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? "1" : "0");
+  } catch {}
+}
 let audio: AudioContext | undefined;
 function note(hz: number) {
   if (!window.AudioContext) return;
@@ -47,7 +62,13 @@ function App() {
     [message, say] = useState("");
   const [busy, wait] = useState(false),
     [local, mode] = useState(false),
-    [muted, mute] = useState(false);
+    [muted, mute] = useState(() => stored("say-less-muted", false)),
+    [calm, setCalm] = useState(() =>
+      stored(
+        "say-less-calm",
+        !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+      ),
+    );
   const [rounds, save] = useState<Game[]>([]),
     [selected, select] = useState(0),
     [best, record] = useState(0);
@@ -60,6 +81,31 @@ function App() {
   const done =
     !!g &&
     (g.status !== "playing" || time <= 0 || latest?.matched || !g.attemptsLeft);
+  useEffect(() => {
+    save_("say-less-muted", muted);
+  }, [muted]);
+  useEffect(() => {
+    save_("say-less-calm", calm);
+    document.documentElement.dataset.motion = calm ? "reduced" : "full";
+  }, [calm]);
+  // Keyboard: Alt+H hint, Alt+M mute. Enter sends; the next-round button takes focus.
+  const keys = useRef<(e: KeyboardEvent) => void>(() => {});
+  keys.current = (e) => {
+    if (!e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "m") {
+      e.preventDefault();
+      mute(!muted);
+    } else if (k === "h" && g && !done && !g.hint && !busy && !retry && !listening) {
+      e.preventDefault();
+      run("hint");
+    }
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
   function silence() {
     const r = mic.current;
     mic.current = null;
@@ -195,7 +241,17 @@ function App() {
     </div>
   );
   const button = (
-    <button
+    <span className="toggles">
+      <button
+        className="sound"
+        aria-label={calm ? "Turn animations on" : "Reduce motion"}
+        aria-pressed={calm}
+        title={calm ? "Animations off" : "Reduce motion"}
+        onClick={() => setCalm(!calm)}
+      >
+        {calm ? <ZapOff /> : <Zap />}
+      </button>
+      <button
       className="sound"
       aria-label={muted ? "Enable sound" : "Mute sound"}
       onClick={() => {
@@ -204,7 +260,8 @@ function App() {
       }}
     >
       {muted ? <VolumeX /> : <Volume2 />}
-    </button>
+      </button>
+    </span>
   );
   const focus = rounds[selected];
   const won = focus?.history.at(-1)?.matched;
@@ -213,6 +270,7 @@ function App() {
     (import.meta.env.DEV && !import.meta.env.VITE_LIVE);
   return (
     <main>
+      <SketchDefs />
       {!g ? (
         <section className="start">
           {button}
@@ -298,7 +356,13 @@ function App() {
               </nav>
               <div className="replay">
                 {focus.history.map((h, i) => (
-                  <div key={i}>
+                  <div
+                    key={i}
+                    className={
+                      h.matched && i > 0 ? "turning-point" : undefined
+                    }
+                  >
+                    {h.matched && i > 0 && <b>Turning point</b>}
                     <Sketchbook
                       guess={h.guess}
                       visualId={h.matched ? focus.target : h.visualId}
@@ -323,6 +387,9 @@ function App() {
                     : "Got it in one!"
                   : "Try describing what it does."}
               </em>
+              {g.report?.misunderstanding && (
+                <p className="coach-note">{g.report.misunderstanding}</p>
+              )}
               <p>
                 {g.report?.turningPoint}{" "}
                 {g.report?.suggestion ||
@@ -410,6 +477,7 @@ function App() {
                           : "Out of clues!"}
                     </em>
                     <button
+                      autoFocus
                       disabled={busy || !!retry}
                       className="primary"
                       onClick={() => run("next")}

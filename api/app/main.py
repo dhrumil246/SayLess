@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import engine
 from .coach import Coach, make_coach
+from .limits import CLUES_PER_MINUTE, GAMES_PER_MINUTE, RateLimiter, listen_slots
 from .listener import Listener, ListenerError, make_listener
 
 log = logging.getLogger("sayless")
@@ -39,12 +40,37 @@ class ActionIn(BaseModel):
     round: int | None = None
 
 
-def create_app(listener: Listener | None = None, coach: Coach | None = None, clock=time.monotonic) -> FastAPI:
+def create_app(
+    listener: Listener | None = None,
+    coach: Coach | None = None,
+    clock=time.monotonic,
+    games_per_minute: int = GAMES_PER_MINUTE,
+    clues_per_minute: int = CLUES_PER_MINUTE,
+) -> FastAPI:
     app = FastAPI(title="Say Less API", version="0.1.0")
     app.state.listener = listener or make_listener()
     app.state.coach = coach or make_coach()
     games: dict[str, engine.Game] = {}
     app.state.games = games
+    game_limit = RateLimiter(games_per_minute, 60, clock)
+    clue_limit = RateLimiter(clues_per_minute, 60, clock)
+    slots = listen_slots()
+
+    class BoboListener:
+        """Wraps the listener with a cap on simultaneous calls."""
+
+        async def guess(self, earlier, clue):
+            async with slots:
+                return await app.state.listener.guess(earlier, clue)
+
+    limited_listener = BoboListener()
+
+    def client_key(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
+
+    def check_rate(limiter: RateLimiter, request: Request, what: str) -> None:
+        if not limiter.allow(client_key(request)):
+            raise engine.GameError(429, f"Too many {what} from your connection. Wait a minute and try again.")
 
     origins = [o for o in os.environ.get("SAYLESS_CORS_ORIGINS", "").split(",") if o]
     if origins:
@@ -88,18 +114,21 @@ def create_app(listener: Listener | None = None, coach: Coach | None = None, clo
         return {"ok": True, "sessions": len(games)}
 
     @app.post("/api/games")
-    async def create_game():
+    async def create_game(request: Request):
+        check_rate(game_limit, request, "new games")
         prune()
         game = engine.new_game(clock=clock)
         games[game.id] = game
         return game.snapshot()
 
     @app.post("/api/games/{game_id}/clues")
-    async def clue(game_id: str, body: ClueIn):
+    async def clue(game_id: str, body: ClueIn, request: Request):
         game = get(game_id)
+        if body.requestId not in game.replies:  # replays of an answered request are free
+            check_rate(clue_limit, request, "clues")
 
         async def run():
-            return await engine.submit_clue(game, app.state.listener, body.round, body.text)
+            return await engine.submit_clue(game, limited_listener, body.round, body.text)
 
         return await once(game, body.requestId, run)
 
