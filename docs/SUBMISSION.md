@@ -4,7 +4,7 @@ Fill in the bracketed items before submitting, and check the model line against 
 
 ## Links
 
-- Playable URL: [public URL, tested in a signed-out browser]
+- Playable URL: [public URL, tested in a signed-out browser; deploy with `render.yaml`, see README]
 - Repository: https://github.com/dhrumil246/SayLess
 - Demo video (90 s): [link, playback checked while signed out]
 
@@ -38,7 +38,7 @@ Students often know the answer in a viva but freeze when they can't find the wor
 
 ## 90-second demo script
 
-Record genuine gameplay on the live build, with sound on.
+Record genuine gameplay on the live build: `python scripts/record_demo.py <url>` plays it for you (about 90 s), then add the voice-over below.
 
 | Time | Show | Say |
 | --- | --- | --- |

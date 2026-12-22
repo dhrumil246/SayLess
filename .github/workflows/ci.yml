@@ -45,3 +45,20 @@ jobs:
           npm run dev -- --host 127.0.0.1 --port 5173 --strictPort &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:5173 >/dev/null && break; sleep 1; done
           python tests/smoke.py
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t say-less .
+      # Boot the image with the offline listener and play one clue end to end.
+      - name: Smoke test the image
+        run: |
+          docker run -d --name app -p 8000:8000 -e SAYLESS_LISTENER=keyword say-less
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8000/ | grep -q '<div id="root">'
+          id=$(curl -sf -X POST http://127.0.0.1:8000/api/games | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          curl -sf -X POST http://127.0.0.1:8000/api/games/$id/clues -H 'content-type: application/json' \
+            -d '{"requestId":"ci-1","round":1,"text":"something you use"}' | python3 -c 'import json,sys; s=json.load(sys.stdin); assert s["history"], s'
+      - if: failure()
+        run: docker logs app || true

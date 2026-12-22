@@ -88,3 +88,18 @@ def test_every_visual_id_has_a_drawing():
     drawn = {a or b for a, b in drawn}
     assert VISUAL_IDS <= drawn, sorted(VISUAL_IDS - drawn)
     assert {t.word for t in WORDS} <= VISUAL_IDS  # every target gets a drawing on a win
+
+
+def test_demo_clues_avoid_every_restricted_word():
+    """scripts/record_demo.py must never send a clue the game would block by accident."""
+    import json
+    from pathlib import Path
+
+    from app.text import find_restricted
+    from app.words import WORDS
+
+    clues = json.loads((Path(__file__).resolve().parents[2] / "scripts/demo_clues.json").read_text(encoding="utf-8"))
+    assert set(clues) == {t.word for t in WORDS}
+    for t in WORDS:
+        for clue in clues[t.word]:
+            assert find_restricted(clue, [t.word, *t.aliases, *t.forbidden]) is None, (t.word, clue)

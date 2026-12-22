@@ -1,0 +1,16 @@
+# Render blueprint: New > Blueprint, pick this repo, then paste ANTHROPIC_API_KEY when asked.
+services:
+  - type: web
+    name: say-less
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false # entered in the Render dashboard, never committed
+      - key: FORWARDED_ALLOW_IPS
+        value: "*" # trust Render's proxy so rate limits see real client IPs
+      - key: SAYLESS_MODEL
+        value: claude-opus-5-5

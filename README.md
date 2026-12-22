@@ -39,7 +39,11 @@ docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... say-less
 
 Keep a single worker: sessions live in memory.
 
-**Tests:** `cd api && .venv/Scripts/python -m pytest -q`
+**Public URL:** `render.yaml` deploys the Dockerfile to [Render](https://render.com). In the dashboard choose **New → Blueprint**, pick this repository, and paste `ANTHROPIC_API_KEY` when asked; the key stays in Render, never in git. Any other Docker host works the same way: set `ANTHROPIC_API_KEY`, and `FORWARDED_ALLOW_IPS` if it sits behind a proxy, so the per-IP limits see real clients. A free instance sleeps when idle, so open the URL a minute before you demo.
+
+**Tests:** `cd api && .venv/Scripts/python -m pytest -q`. CI also builds the web app, runs `web/tests/smoke.py`, and builds and boots the Docker image.
+
+**Demo video:** `python scripts/record_demo.py <url> --out demo.webm` plays a real game (blocked clue, a miss, a recovery, the report card) and records it at 1280×720. Use a build with the real listener, then add narration from the script in `docs/SUBMISSION.md`.
 
 ### Where things live
 
