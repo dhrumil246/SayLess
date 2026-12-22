@@ -1,3 +1,4 @@
+import { useId } from "react";
 import sheet from "../../../docs/design/00-Bobo.png";
 
 export type Reaction = "idle" | "listening" | "puzzled" | "panicking" | "celebrating";
@@ -26,11 +27,19 @@ const LABELS: Record<Reaction, string> = {
  */
 export function Bobo({ reaction }: { reaction: Reaction }) {
   const pose = POSES[reaction] ? reaction : "idle";
+  const [x, y, w, h] = POSES[pose];
+  const clip = useId();
   return (
-    <svg className={`bobo bobo--${pose}`} viewBox={POSES[pose].join(" ")} role="img" aria-label={LABELS[pose]}>
-      {/* key restarts the entrance animation whenever the pose changes */}
-      <g key={pose} className="bobo__pose">
-        <image width="1536" height="1024" href={sheet} />
+    <svg className={`bobo bobo--${pose}`} viewBox={`${x} ${y} ${w} ${h}`} role="img" aria-label={LABELS[pose]}>
+      <clipPath id={clip}>
+        <rect x={x} y={y} width={w} height={h} />
+      </clipPath>
+      {/* Clip to this pose so the entrance animation never reveals the rest of the sheet. */}
+      <g clipPath={`url(#${CSS.escape(clip)})`}>
+        {/* key restarts the entrance animation whenever the pose changes */}
+        <g key={pose} className="bobo__pose">
+          <image width="1536" height="1024" href={sheet} />
+        </g>
       </g>
     </svg>
   );

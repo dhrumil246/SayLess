@@ -19,7 +19,11 @@ export type Game = {
   history: Guess[];
   hint?: string;
   blockedWord?: string;
-  report?: { suggestion?: string; turningPoint?: string };
+  report?: {
+    suggestion?: string;
+    turningPoint?: string | null;
+    misunderstanding?: string | null;
+  };
 };
 export type Action = "start" | "clues" | "hint" | "next";
 export async function request(

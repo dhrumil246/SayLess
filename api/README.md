@@ -38,6 +38,10 @@ For production, run `npm run build` in `web/`; the API serves `web/dist` from th
 | `SAYLESS_LISTENER_TIMEOUT` | `12` | Seconds before a listener call fails (the web client gives up at 15) |
 | `SAYLESS_LISTENER` | | `keyword` for the offline stand-in; also disables the coach |
 | `SAYLESS_CORS_ORIGINS` | | Comma-separated origins, only if the web app is served elsewhere |
+| `SAYLESS_RATE_GAMES` | `20` | New games per minute per client IP (`0` turns the limit off) |
+| `SAYLESS_RATE_CLUES` | `40` | Listener calls per minute per client IP; replays of an answered request are free |
+| `SAYLESS_MAX_CONCURRENT_LISTENS` | `16` | Claude calls in flight at once across all players |
+| `FORWARDED_ALLOW_IPS` | | Read by uvicorn. Set it to your proxy's address (or `*` behind a trusted platform proxy) so limits see real client IPs |
 
 ## Routes
 
@@ -49,7 +53,7 @@ For production, run `npm run build` in `web/`; the API serves `web/dist` from th
 | `POST /api/games/{id}/next` | `{requestId?, round?}` | Ends the round (skips it if still in play) and starts the next; after round 5 returns `status: "finished"` with `report` and `rounds` |
 
 A `requestId` is applied once: a retry returns the same snapshot without calling Bobo again.
-A listener failure returns `503 {"retry": true}` and charges nothing.
+A listener failure returns `503 {"retry": true}` and charges nothing. Going over a rate limit returns `429`.
 
 Snapshot `status` is `playing`, `round_over` or `finished`. Each history entry has `clue`, `guess`,
 `visualId` (when there's a drawing), `reaction` (`puzzled` / `celebrating`), `matched` and `strategy`.

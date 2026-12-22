@@ -355,7 +355,13 @@ function App() {
               </nav>
               <div className="replay">
                 {focus.history.map((h, i) => (
-                  <div key={i}>
+                  <div
+                    key={i}
+                    className={
+                      h.matched && i > 0 ? "turning-point" : undefined
+                    }
+                  >
+                    {h.matched && i > 0 && <b>Turning point</b>}
                     <Sketchbook {...h} />
                     <em>
                       {h.guess}
@@ -376,6 +382,9 @@ function App() {
                     : "Got it in one!"
                   : "Try describing what it does."}
               </em>
+              {g.report?.misunderstanding && (
+                <p className="coach-note">{g.report.misunderstanding}</p>
+              )}
               <p>
                 {g.report?.turningPoint}{" "}
                 {g.report?.suggestion ||

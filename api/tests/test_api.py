@@ -271,3 +271,23 @@ def test_round_timing_and_forbidden_counts(env):
         if rnd < 5:
             env.act(gid, "next", rnd)
     assert seen == [(40, 3), (35, 4), (30, 5), (25, 5), (25, 6)]
+
+
+def test_rate_limits_new_games_and_clues():
+    clock = FakeClock()
+    listener = ScriptedListener()
+    app = create_app(listener=listener, coach=Coach(enabled=False), clock=clock,
+                     games_per_minute=2, clues_per_minute=2)
+    client = TestClient(app)
+    assert client.post("/api/games").status_code == 200
+    gid = client.post("/api/games").json()["id"]
+    blocked = client.post("/api/games")
+    assert blocked.status_code == 429 and "Wait a minute" in blocked.json()["detail"]
+    listener.say("box").say("cat")
+    for i in range(2):
+        assert client.post(f"/api/games/{gid}/clues", json={"requestId": f"c{i}", "round": 1, "text": f"clue {i}"}).status_code == 200
+    assert client.post(f"/api/games/{gid}/clues", json={"requestId": "c9", "round": 1, "text": "more"}).status_code == 429
+    # A retry of an answered request is a free replay, not a new listener call.
+    assert client.post(f"/api/games/{gid}/clues", json={"requestId": "c0", "round": 1, "text": "clue 0"}).status_code == 200
+    clock.advance(61)
+    assert client.post("/api/games").status_code == 200
