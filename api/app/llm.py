@@ -16,10 +16,14 @@ from __future__ import annotations
 import json
 import os
 import re
+from pathlib import Path
 from typing import TypeVar
 
 import httpx
+from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 BASE_URL = os.environ.get("SAYLESS_LLM_BASE_URL", "http://localhost:11434/v1").rstrip("/")
 MODEL = os.environ.get("SAYLESS_LLM_MODEL", "llama3.2")

@@ -1,5 +1,5 @@
 # Render blueprint (free plan): New > Blueprint, pick this repo, then paste a free
-# Groq API key (console.groq.com) when asked. Bobo runs on Meta's open Llama model.
+# Groq API key (console.groq.com) when asked. Bobo runs on GPT-OSS 20B.
 # Render's free plan can't run a model itself; to self-host everything, use docker-compose.yml.
 services:
   - type: web
@@ -15,6 +15,6 @@ services:
       - key: SAYLESS_LLM_BASE_URL
         value: https://api.groq.com/openai/v1
       - key: SAYLESS_LLM_MODEL
-        value: llama-3.3-70b-versatile
+        value: openai/gpt-oss-20b
       - key: FORWARDED_ALLOW_IPS
         value: "*" # trust Render's proxy so rate limits see real client IPs

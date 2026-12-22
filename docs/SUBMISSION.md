@@ -22,9 +22,9 @@ Students often know the answer in a viva but freeze when they can't find the wor
 
 ## AI model and APIs used
 
-- **Meta Llama 3.3 70B** (open weights, `llama-3.3-70b-versatile`) on Groq's free tier for the public build; **Llama 3.2** via **Ollama** (open source) for fully local play. Both are called through the same OpenAI-compatible chat API, so any open model server works. Everything is free.
+- **GPT-OSS 20B** (`openai/gpt-oss-20b`) hosted on Groq for both the listener and the coach.
   - **Listener:** one call per accepted clue, asking for JSON (guess + explanation strategy) that the server validates with Pydantic, retrying once if the model's answer doesn't fit. The request is built from an explicit field list, so the answer key never reaches the model.
-  - **Coach:** one call after the game. It may see the targets and the full history, and writes a misunderstanding, the quote that resolved it, and a tip. If it's unavailable, the report still shows the real replay and a rule-based tip.
+  - **Coach:** one call after the game. It may see the targets and the full history, and writes a tip. The game uses recorded guesses and clues to show misunderstandings and recoveries. If it's unavailable, the report still shows the real replay and a rule-based tip.
 - **Web Speech API** (browser) for voice input, editable before sending; typing always works.
 - **FastAPI** (Python) for the game engine: word bank, timing, scoring, sessions. **React + TypeScript + Vite** for the interface. Matching guesses to answers and to drawings happens in code, not in the model.
 
@@ -46,7 +46,7 @@ Record genuine gameplay on the live build: `python scripts/record_demo.py <url>`
 | 12–30 s | Round: type a clue with a forbidden word | "The obvious words are off limits. The server blocks this before the AI ever hears it." |
 | 30–50 s | A vague clue; Bobo draws the wrong thing | "Bobo only hears my clue. His sketch shows what I actually said, not what I meant." |
 | 50–70 s | A different strategy; Bobo gets it, celebrates | "Switching from how it looks to what it does turned him around, and that earns a recovery bonus." |
-| 70–90 s | Report card: turning point and tip | "The report shows the exact clue that worked and one tip for next time. Built with open-source Llama and FastAPI, completely free." |
+| 70–90 s | Report card: turning point and tip | "The report shows the exact clue that worked and one tip for next time. Built with GPT-OSS 20B on Groq and FastAPI." |
 
 ## Before submitting
 

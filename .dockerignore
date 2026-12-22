@@ -9,3 +9,4 @@ web-alt
 api/tests
 *.log
 .env
+**/.env

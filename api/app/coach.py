@@ -21,14 +21,15 @@ log = logging.getLogger("sayless.coach")
 
 
 class CoachNote(BaseModel):
-    misunderstanding: str = Field(description="One specific thing Bobo misunderstood, in one short sentence.")
-    quote: str = Field(description="The player's exact clue that resolved it, copied verbatim, or empty if none did.")
     suggestion: str = Field(description="One practical tip for explaining things next time, in one short sentence.")
 
 
 COACH_SYSTEM = """You coach students who freeze when explaining things, using a describing game as practice.
 Given each round's hidden word and the player's clues with the listener's guesses, find the most useful lesson.
-Be specific and warm. Quote the player exactly. Keep each field to one short sentence."""
+The player knows the answer and gives clues. Bobo is the listener who makes guesses.
+Give one forward-looking tip. Do not invent a misunderstanding or describe guesses.
+Address the player as "you" and suggest a concrete detail to include in a clue. Do not advise them to ask for context.
+Be specific and warm. Keep each field to one short sentence."""
 
 
 def turning_point(game: "Game") -> dict | None:
@@ -90,9 +91,12 @@ class Coach:
             log.exception("coach unavailable")
             note = None
         if note:
-            report.update(suggestion=note.suggestion, misunderstanding=note.misunderstanding, coached=True)
-            if note.quote and not tp:
-                report["turningPoint"] = f'"{note.quote}"'
+            # Only recorded guesses can establish a misunderstanding or a recovery.
+            report.update(suggestion=note.suggestion, coached=True)
+            if not tp:
+                miss = next(((r.target.word, t.guess) for r in game.rounds for t in r.turns if not t.matched), None)
+                if miss:
+                    report["misunderstanding"] = f"Bobo guessed {miss[1]} when you meant {miss[0]}."
         return report
 
 

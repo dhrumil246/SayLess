@@ -2,7 +2,7 @@
 
 Game engine and blind listener (owner B): FastAPI plus free, open-source models. Bobo and the coach
 call any OpenAI-compatible chat server: [Ollama](https://ollama.com) on your machine by default, or a
-free hosted open model such as Meta's Llama on Groq.
+free hosted open model such as GPT-OSS 20B on Groq.
 It implements the Brain Freeze rules and the four routes in `docs/BUILD.md`, using the
 snapshot shape `web/src/api.ts` expects.
 
@@ -20,7 +20,7 @@ Bobo's brain, free either way (settings below):
 - **Local, no key:** install [Ollama](https://ollama.com), run `ollama pull llama3.2`, and leave it running.
   The defaults point at it.
 - **Hosted, free key:** create a free key at console.groq.com, then set
-  `SAYLESS_LLM_BASE_URL=https://api.groq.com/openai/v1`, `SAYLESS_LLM_MODEL=llama-3.3-70b-versatile`
+  `SAYLESS_LLM_BASE_URL=https://api.groq.com/openai/v1`, `SAYLESS_LLM_MODEL=openai/gpt-oss-20b`
   and `SAYLESS_LLM_API_KEY`. Keys stay server-side, never in the browser or Git.
 
 No key yet? `SAYLESS_LISTENER=keyword` swaps Bobo for an offline keyword stand-in so the full game
