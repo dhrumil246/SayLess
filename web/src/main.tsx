@@ -167,7 +167,8 @@ function App() {
         charge((p) => p + 15);
       } else if (action === "hint") charge((p) => p + 20);
       else write("");
-      if (!muted && result.history?.at(-1)?.matched) note(880);
+      if (action === "clues" && !muted && result.history?.at(-1)?.matched)
+        note(880);
       setGame(result);
       clock(result.secondsLeft ?? 0);
     } catch {
@@ -298,7 +299,11 @@ function App() {
               <div className="replay">
                 {focus.history.map((h, i) => (
                   <div key={i}>
-                    <Sketchbook {...h} />
+                    <Sketchbook
+                      guess={h.guess}
+                      visualId={h.matched ? focus.target : h.visualId}
+                      muted
+                    />
                     <em>
                       {h.guess}
                       {h.matched ? " ✓" : "?"}
@@ -363,8 +368,8 @@ function App() {
                 <div className="drawing" key={g.history.length}>
                   <Sketchbook
                     guess={latest?.guess || ""}
-                    visualId={latest?.visualId}
-                    muted={muted}
+                    visualId={latest?.matched ? g.target : latest?.visualId}
+                    muted={muted || listening}
                   />
                   <em>
                     {busy

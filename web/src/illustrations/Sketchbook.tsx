@@ -1,4 +1,4 @@
-import { useEffect, useId, type CSSProperties } from "react";
+import { useEffect, useId, useRef, type CSSProperties } from "react";
 import { doodleFor, pencil, scribble } from "./doodles";
 import "./illustrations.css";
 
@@ -22,18 +22,23 @@ function scratch() {
     volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.6);
     noise.connect(band).connect(volume).connect(audio.destination);
     noise.start();
+    return () => noise.stop();
   } catch {
     /* Sound is optional. */
   }
 }
 // Bobo says his guess out loud in a small, high voice.
 function say(guess: string) {
-  if (!window.speechSynthesis) return;
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   const line = new SpeechSynthesisUtterance(guess + "?");
   line.pitch = 1.9;
   line.rate = 1.05;
   speechSynthesis.cancel();
   speechSynthesis.speak(line);
+  return () => {
+    if (speechSynthesis.speaking || speechSynthesis.pending)
+      speechSynthesis.cancel();
+  };
 }
 
 // Draws Bobo's guess. The caller shows the guess as text next to it; an
@@ -50,11 +55,20 @@ export function Sketchbook({
 }) {
   const wobble = "wobble" + useId().replace(/[^\w-]/g, "");
   const strokes = !guess ? pencil : doodleFor(guess, visualId) || scribble;
+  // Each accepted clue mounts a new sketch. Silence the old one on mute,
+  // microphone use or navigation, without replaying it on unmute.
+  const announced = useRef(false);
   useEffect(() => {
-    if (muted !== false || !guess) return;
-    scratch();
-    say(guess);
-  }, [guess, visualId]);
+    if (!guess || announced.current) return;
+    announced.current = true;
+    if (muted !== false) return;
+    const stopScratch = scratch();
+    const stopSpeech = say(guess);
+    return () => {
+      stopScratch?.();
+      stopSpeech?.();
+    };
+  }, [guess, muted]);
   return (
     <svg
       key={guess + (visualId || "")}
