@@ -1,5 +1,30 @@
 # Build handoff
 
+## Three-person handoff
+
+Use the browser snapshot below as the shared example. A and C can build against it while B connects the model. Switch to real responses for the first playtest.
+
+| Owner | Work area | Handoff |
+| --- | --- | --- |
+| A · Gameplay UI | `web/` app shell, screens, input and API client | Set up Vite, commit the scaffold and share the start command with C. Mount C’s components and render B’s snapshot. |
+| B · Game engine and AI | `api/`, tests and hosting | Share a working API URL and a sample response with A. Serve the production build from `web/dist` and publish the demo URL for C to test. |
+| C · Bobo and sketchbook | `web/src/illustrations/` and `web/public/art/` | Export the components below, share supported visual IDs with B and give A the recorded demo link for submission. |
+
+### UI component agreement
+
+- A passes the latest guess and visual ID to `<Sketchbook guess={guess} visualId={visualId} />`. C renders the guess as text alongside the drawing, or by itself for an unknown ID.
+- A passes the current expression to `<Bobo reaction={reaction} />`. C supports `idle`, `listening`, `puzzled`, `panicking` and `celebrating`. A triggers listening during input and panicking in the last five seconds. B returns puzzled for a miss and celebrating for a match.
+- A owns the mute and reduced-motion settings. C makes sounds and animations respect them. B keeps all scoring independent of animation timing.
+
+### Checkpoints · December 22, IST
+
+| By | A · Gameplay UI | B · Game engine and AI | C · Bobo and sketchbook |
+| --- | --- | --- | --- |
+| 3 PM | Complete five typed rounds and restart | Return real guesses, enforce restrictions and score rounds | Show each guess, including the fallback, and react to wins and misses |
+| 4 PM | Add voice input and the report card | Deploy and verify coaching feedback | Add drawing transitions and sound, then test on a second device |
+| 5 PM | Test keyboard play and mic denial | Verify retries, timeouts and session isolation | Rehearse the demo on the live build and check audio |
+| 5:40 PM | Submit on Devpost and save the receipt | Verify public links and document the actual model and APIs | Record and upload the demo by 5:30, then verify playback signed out |
+
 ## Brain Freeze
 
 Ship one complete mode with 25 curated targets. Draw five distinct targets per game. Save the personal best locally. Other modes, accounts and leaderboards can wait.
