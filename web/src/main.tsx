@@ -364,6 +364,7 @@ function App() {
                   <Sketchbook
                     guess={latest?.guess || ""}
                     visualId={latest?.visualId}
+                    muted={muted}
                   />
                   <em>
                     {busy
