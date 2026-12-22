@@ -15,7 +15,7 @@ import {
   Send,
   Sparkles,
 } from "lucide-react";
-import { Bobo, Sketchbook } from "./art";
+import { Bobo, Sketchbook } from "./illustrations";
 import { request, type Game, type Action } from "./api";
 import { practice } from "./practice";
 import "@fontsource-variable/bricolage-grotesque";
