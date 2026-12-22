@@ -6,6 +6,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
+    port: 5174, // web/ uses 5173, so both apps can run at once
     proxy: {
       '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8000',
     },

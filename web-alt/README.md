@@ -1,12 +1,14 @@
-# Say Less · web
+# Say Less · web-alt
+
+> Alternative gameplay UI, kept next to `web/` so the team can compare and pick one.
 
 Gameplay UI (owner A): React + TypeScript + Vite.
 
 ```bash
-cd web
+cd web-alt
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # type-check + production build into web/dist (served by FastAPI)
+npm run dev        # http://localhost:5174
+npm run build      # type-check + production build into web-alt/dist (served by FastAPI)
 ```
 
 ## API mode
@@ -14,7 +16,7 @@ npm run build      # type-check + production build into web/dist (served by Fast
 By default the UI plays against an in-browser mock engine (`src/api/mock.ts`) that follows the
 Brain Freeze rules in `docs/BUILD.md`, so the screens work before the API exists.
 
-When B's FastAPI service is running on port 8000, create `web/.env.local` with:
+When B's FastAPI service is running on port 8000, create `web-alt/.env.local` with:
 
 ```
 VITE_API_MODE=live
