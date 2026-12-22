@@ -565,3 +565,16 @@ nav button[aria-pressed="true"] {
     width: min(31%, 135px);
   }
 }
+.toggles {
+  display: inline-flex;
+  gap: 8px;
+  vertical-align: middle;
+}
+.start .toggles {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.start .toggles .sound {
+  position: static;
+}

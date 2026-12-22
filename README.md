@@ -5,21 +5,48 @@ We’ve all had that moment in a viva when we know the answer but can’t find t
 
 ![Say Less start screen with Bobo and his sketchbook](docs/design/01-Start.png)
 
-## Run the frontend
+## Run the game
 
-Use Node 22.12+ and npm. From the repository root run
+You need Node 22.12+ and Python 3.12+.
+
+**1. API** (game engine and Bobo, port 8000)
+
+```sh
+cd api
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements-dev.txt   # macOS/Linux: .venv/bin/python
+.venv/Scripts/python -m uvicorn app.main:app --port 8000
+```
+
+Bobo is Claude: set `ANTHROPIC_API_KEY` (or sign in with `ant auth login`) before starting. No key yet? Set `SAYLESS_LISTENER=keyword` to play against an offline keyword stand-in. Details in [api/README.md](api/README.md).
+
+**2. Frontend** (port 5173)
 
 ```sh
 cd web
 npm ci
-npm run dev
+VITE_LIVE=1 npm run dev
 ```
 
-Open the local URL printed by Vite. **Start playing** runs five practice rounds with keyword guesses. This lets the team test the interface without an API key. Practice uses a fixed deck and simplified scoring.
+`VITE_LIVE=1` talks to the API through Vite's `/api` proxy (`API_ORIGIN` changes the target). Without it, **Start playing** runs five offline practice rounds with keyword guesses and **Use live API** switches over.
 
-- **B** — Start FastAPI on port 8000 and click **Use live API**. Set `API_ORIGIN` before starting Vite to change the proxy destination. The [client contract](web/src/api.ts) expects a round snapshot for each action and a final report from the last `next` request. Return blocked clues as a successful snapshot with `blockedWord`. Keep secrets on the server.
-- **C** — The temporary [art adapter](web/src/art.tsx) uses the character sheet and icons. Export Bobo and Sketchbook from `web/src/illustrations/` using the [component agreement](docs/BUILD.md). A will switch the imports when ready.
-- **A** — Use `VITE_LIVE=1 npm run dev` to default to the API. Run `npm run build` for the type-checked production bundle in `web/dist`. Serve it with the API on the same origin. Production starts with the API and offers labeled practice if the server is unavailable.
+**Production:** one process serves both. Run `npm run build` in `web/`, then start the API: it serves `web/dist` on the same origin. Or use the Dockerfile:
+
+```sh
+docker build -t say-less .
+docker run -p 8000:8000 -e ANTHROPIC_API_KEY=... say-less
+```
+
+Keep a single worker: sessions live in memory.
+
+**Tests:** `cd api && .venv/Scripts/python -m pytest -q`
+
+### Where things live
+
+- **A · Gameplay UI:** `web/src/main.tsx`, `web/src/api.ts` (client contract), `web/src/practice.ts` (offline deck). Mute and reduced motion are toggles on every screen; Alt+H takes a hint, Alt+M mutes, Enter sends.
+- **B · Game engine and AI:** `api/`: rules, word bank, the blind listener and the coach.
+- **C · Bobo and sketchbook:** `web/src/illustrations/`: `<Bobo reaction>` and `<Sketchbook guess visualId>`, with drawings for all 25 words and common guesses. `api/app/visuals.py` maps guesses to the same drawing IDs, and a test keeps the two lists in step.
+- `web-alt/` is an alternative UI kept for comparison until the team picks one.
 
 Voice input requires a supported browser on localhost or HTTPS. Tap **Talk**, review the text and press **Send** or Enter. Typing works independently.
 

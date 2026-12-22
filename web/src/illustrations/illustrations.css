@@ -1,0 +1,46 @@
+/* ---- Sketchbook: strokes draw in like a pen, then settle with a wobble ---- */
+.sketch {
+  display: inline-block;
+  line-height: 0;
+  color: #2a2620;
+  filter: url(#sketchy);
+}
+.sketch svg { overflow: visible; }
+.sketch :is(path, circle, ellipse, rect, line, polyline, polygon) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sketch-draw 0.7s ease-out forwards;
+  animation-delay: calc(var(--i, 0) * 0.09s);
+}
+.sketch--idle svg { animation: pencil-wiggle 2.4s ease-in-out infinite; transform-origin: 20% 80%; }
+.sketch--idle :is(path, line) { animation-duration: 0.4s; }
+@keyframes sketch-draw { to { stroke-dashoffset: 0; } }
+@keyframes pencil-wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-6deg) translate(-2px, 1px); }
+  75% { transform: rotate(5deg) translate(2px, -1px); }
+}
+
+/* ---- Bobo: one motion per reaction ---- */
+.bobo__pose { transform-box: fill-box; transform-origin: 50% 100%; animation: bobo-in 0.35s ease-out; }
+@keyframes bobo-in { from { opacity: 0; transform: scale(0.9) translateY(4%); } }
+.bobo--listening { animation: bobo-lean 1.6s ease-in-out infinite; }
+.bobo--puzzled { animation: bobo-tilt 2.2s ease-in-out infinite; }
+.bobo--panicking { animation: bobo-shake 0.28s linear infinite; }
+.bobo--celebrating { animation: bobo-hop 0.55s ease-in-out infinite alternate; }
+@keyframes bobo-lean { 50% { transform: rotate(-4deg) translateX(-2%); } }
+@keyframes bobo-tilt { 0%, 100% { transform: rotate(0); } 40% { transform: rotate(6deg); } 60% { transform: rotate(4deg); } }
+@keyframes bobo-shake { 25% { transform: translateX(-1.5%) rotate(-1deg); } 75% { transform: translateX(1.5%) rotate(1deg); } }
+@keyframes bobo-hop { to { transform: translateY(-7%) scaleY(1.03); } }
+
+/* ---- Reduced motion: the OS setting or the in-game toggle ---- */
+@media (prefers-reduced-motion: reduce) {
+  .sketch :is(path, circle, ellipse, rect, line, polyline, polygon) { animation: none; stroke-dashoffset: 0; }
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+:root[data-motion="reduced"] .sketch :is(path, circle, ellipse, rect, line, polyline, polygon) { stroke-dashoffset: 0; }

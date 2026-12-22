@@ -72,3 +72,19 @@ def test_claude_listener_refusal_is_retryable_error():
     client = FakeClient(SimpleNamespace(stop_reason="refusal", parsed_output=None))
     with pytest.raises(ListenerError):
         asyncio.run(ClaudeListener(client).guess([], "x"))
+
+
+def test_every_visual_id_has_a_drawing():
+    """The sketchbook must be able to draw every ID the API sends."""
+    import re
+    from pathlib import Path
+
+    from app.visuals import VISUAL_IDS
+    from app.words import WORDS
+
+    src = (Path(__file__).resolve().parents[2] / "web/src/illustrations/drawings.tsx").read_text(encoding="utf-8")
+    block = src.split("export const DRAWINGS", 1)[1]
+    drawn = set(re.findall(r'(?:"([a-z ]+)"|\b([a-z]+)):\s*[A-Z]\w*', block))
+    drawn = {a or b for a, b in drawn}
+    assert VISUAL_IDS <= drawn, sorted(VISUAL_IDS - drawn)
+    assert {t.word for t in WORDS} <= VISUAL_IDS  # every target gets a drawing on a win
