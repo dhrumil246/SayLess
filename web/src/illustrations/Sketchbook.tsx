@@ -24,18 +24,23 @@ function scratch() {
     volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.6);
     noise.connect(band).connect(volume).connect(audio.destination);
     noise.start();
+    return () => noise.stop();
   } catch {
     /* Sound is optional. */
   }
 }
 // Bobo says his guess out loud in a small, high voice.
 function say(guess: string) {
-  if (!window.speechSynthesis) return;
+  if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
   const line = new SpeechSynthesisUtterance(guess + "?");
   line.pitch = 1.9;
   line.rate = 1.05;
   speechSynthesis.cancel();
   speechSynthesis.speak(line);
+  return () => {
+    if (speechSynthesis.speaking || speechSynthesis.pending)
+      speechSynthesis.cancel();
+  };
 }
 
 function key(text: string) {
@@ -85,12 +90,20 @@ export function Sketchbook({ guess, visualId, size = 154, muted }: {
   muted?: boolean;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  // Each accepted clue mounts a new sketch. Silence the old one on mute,
+  // microphone use or navigation, without replaying it on unmute.
+  const announced = useRef(false);
   useEffect(() => {
-    if (muted !== false || !guess) return;
-    scratch();
-    say(guess);
-    // Only a new guess should make a sound, not toggling mute.
-  }, [guess, visualId]);
+    if (!guess || announced.current) return;
+    announced.current = true;
+    if (muted !== false) return;
+    const stopScratch = scratch();
+    const stopSpeech = say(guess);
+    return () => {
+      stopScratch?.();
+      stopSpeech?.();
+    };
+  }, [guess, muted]);
   const doodle = !guess ? pencil : doodleFor(guess, visualId);
   const Art = guess && !doodle ? drawingFor(guess, visualId) : undefined;
 

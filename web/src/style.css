@@ -600,3 +600,20 @@ nav button[aria-pressed="true"] {
   font-family: "Caveat", cursive;
   font-size: clamp(22px, 2.6vw, 30px);
 }
+
+.report > p {
+  max-width: 62ch;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 781px) {
+  .report > p, .report > em {
+    width: 74%;
+    margin-inline: auto;
+  }
+  .cheer {
+    right: -4%;
+    width: min(18%, 160px);
+    pointer-events: none;
+  }
+}

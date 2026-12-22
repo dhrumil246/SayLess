@@ -369,14 +369,14 @@ const aliases: Record<string, string> = {
 };
 
 export function doodleFor(guess: string, visualId?: string | null) {
-  if (visualId && doodles[visualId]) return doodles[visualId];
+  if (visualId && Object.hasOwn(doodles, visualId)) return doodles[visualId];
   const key = guess
     .toLowerCase()
     .replace(/[^a-z ]/g, "")
     .trim();
   const last = key.split(" ").at(-1) ?? "";
   for (const k of [key, last]) {
-    const id = doodles[k] ? k : aliases[k];
+    const id = Object.hasOwn(doodles, k) ? k : Object.hasOwn(aliases, k) ? aliases[k] : undefined;
     if (id) return doodles[id];
   }
 }

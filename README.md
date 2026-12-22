@@ -48,7 +48,7 @@ Keep a single worker: sessions live in memory.
 
 - **A · Gameplay UI:** `web/src/main.tsx`, `web/src/api.ts` (client contract), `web/src/practice.ts` (offline deck). Mute and reduced motion are toggles on every screen; Alt+H takes a hint, Alt+M mutes, Enter sends.
 - **B · Game engine and AI:** `api/`: rules, word bank, the blind listener and the coach.
-- **C · Bobo and sketchbook:** `web/src/illustrations/`: `<Bobo reaction>` and `<Sketchbook guess visualId>`, with drawings for all 25 words and common guesses. `api/app/visuals.py` maps guesses to the same drawing IDs, and a test keeps the two lists in step.
+- **C · Bobo and sketchbook:** `web/src/illustrations/`: `<Bobo reaction>` and `<Sketchbook guess visualId>`. Colour doodles for all 25 targets and common guesses (`doodles.ts`), line drawings for other guesses the API can send (`drawings.tsx`), and a scribble for anything else. With sound on, Bobo scratches his pencil and says his guess; mute or dictation stops it, and the report replay stays silent. `api/app/visuals.py` maps guesses to drawing IDs, and a test keeps the lists in step.
 - `web-alt/` is an alternative UI kept for comparison until the team picks one.
 
 Voice input requires a supported browser on localhost or HTTPS. Tap **Talk**, review the text and press **Send** or Enter. Typing works independently.
