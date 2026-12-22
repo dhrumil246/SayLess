@@ -5,7 +5,23 @@ We’ve all had that moment in a viva when we know the answer but can’t find t
 
 ![Say Less start screen with Bobo and his sketchbook](docs/design/01-Start.png)
 
-**Project status** — Design handoff for Larpathon. This commit contains the mockups and build plan. The playable app is still to come.
+## Run the frontend
+
+Use Node 22.12+ and npm. From the repository root run
+
+```sh
+cd web
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. **Start playing** runs five practice rounds with keyword guesses. This lets the team test the interface without an API key. Practice uses a fixed deck and simplified scoring.
+
+- **B** — Start FastAPI on port 8000 and click **Use live API**. Set `API_ORIGIN` before starting Vite to change the proxy destination. The [client contract](web/src/api.ts) expects a round snapshot for each action and a final report from the last `next` request. Return blocked clues as a successful snapshot with `blockedWord`. Keep secrets on the server.
+- **C** — The temporary [art adapter](web/src/art.tsx) uses the character sheet and icons. Export Bobo and Sketchbook from `web/src/illustrations/` using the [component agreement](docs/BUILD.md). A will switch the imports when ready.
+- **A** — Use `VITE_LIVE=1 npm run dev` to default to the API. Run `npm run build` for the type-checked production bundle in `web/dist`. Serve it with the API on the same origin. Production starts with the API and offers labeled practice if the server is unavailable.
+
+Voice input requires a supported browser on localhost or HTTPS. Tap **Talk**, review the text and press **Send** or Enter. Typing works independently.
 
 ## How a round works
 
