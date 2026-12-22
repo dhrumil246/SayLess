@@ -1,8 +1,42 @@
-import { useId, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { DRAWINGS } from "./drawings";
 import { doodleFor, pencil, scribble, type Stroke } from "./doodles";
 
 const SHAPES = "path,circle,ellipse,rect,line,polyline,polygon";
+
+let audio: AudioContext | undefined;
+// A short burst of filtered noise that sounds like a pencil on paper.
+function scratch() {
+  try {
+    audio ??= new AudioContext();
+    const length = audio.sampleRate * 0.6,
+      buffer = audio.createBuffer(1, length, audio.sampleRate),
+      data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++)
+      data[i] = (Math.random() * 2 - 1) * (0.5 + 0.5 * Math.sin(i / 900));
+    const noise = audio.createBufferSource(),
+      band = audio.createBiquadFilter(),
+      volume = audio.createGain();
+    noise.buffer = buffer;
+    band.type = "bandpass";
+    band.frequency.value = 3200;
+    volume.gain.value = 0.05;
+    volume.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + 0.6);
+    noise.connect(band).connect(volume).connect(audio.destination);
+    noise.start();
+  } catch {
+    /* Sound is optional. */
+  }
+}
+// Bobo says his guess out loud in a small, high voice.
+function say(guess: string) {
+  if (!window.speechSynthesis) return;
+  const line = new SpeechSynthesisUtterance(guess + "?");
+  line.pitch = 1.9;
+  line.rate = 1.05;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(line);
+}
 
 function key(text: string) {
   return text.toLowerCase().replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim()
@@ -28,8 +62,9 @@ function Doodle({ strokes, label }: { strokes: Stroke[]; label: string }) {
         <feDisplacementMap in="SourceGraphic" scale="2.5" />
       </filter>
       <g filter={`url(#${wobble})`}>
-        {strokes.map(([d, fill, stroke], i) => (
-          <path key={i} d={d} fill={fill} stroke={stroke} pathLength={1} style={{ "--i": i } as CSSProperties} />
+        {strokes.map(([d, fill, stroke, width], i) => (
+          <path key={i} d={d} fill={fill} stroke={stroke} strokeWidth={width} pathLength={1}
+            style={{ "--i": i } as CSSProperties} />
         ))}
       </g>
     </svg>
@@ -40,10 +75,22 @@ function Doodle({ strokes, label }: { strokes: Stroke[]; label: string }) {
  * Bobo's sketch of what he heard. The colour doodles cover the most common
  * guesses; line drawings cover the other targets and guesses the API can send;
  * anything else gets a scribble so the handwritten guess carries it.
+ * Pass muted={false} to hear Bobo draw and say his guess; omit it to stay silent (report replay).
  * Contract (docs/BUILD.md): <Sketchbook guess={guess} visualId={visualId} />.
  */
-export function Sketchbook({ guess, visualId, size = 154 }: { guess: string; visualId?: string | null; size?: number }) {
+export function Sketchbook({ guess, visualId, size = 154, muted }: {
+  guess: string;
+  visualId?: string | null;
+  size?: number;
+  muted?: boolean;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (muted !== false || !guess) return;
+    scratch();
+    say(guess);
+    // Only a new guess should make a sound, not toggling mute.
+  }, [guess, visualId]);
   const doodle = !guess ? pencil : doodleFor(guess, visualId);
   const Art = guess && !doodle ? drawingFor(guess, visualId) : undefined;
 
